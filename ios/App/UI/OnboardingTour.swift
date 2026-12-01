@@ -3,22 +3,24 @@ import SwiftUI
 /// First-run tour (spec/ONBOARDING.md); port of android ui/components/OnboardingTour.kt and CoachMarks.kt,
 /// cases in OnboardingTourTests.swift (the same as OnboardingTourTest.kt and tests/onboarding.test.ts).
 ///
-/// The tour starts when a new user taps the first-launch «Виберіть чергу» button and walks them through:
+/// iOS starts the tour only on demand, from Help on the About page («Підказки по кроках»), and as often as
+/// the user asks; the first launch shows the demo instead (App Review, guideline 5.6). It walks them through:
 ///  PICK   - the address lookup: settlement, street and house are lit, the rest is dimmed;
 ///  APPLY  - the result card: the «Обрати чергу» button is ringed;
 ///  RENAME - Settings with the new address: an arrow at its rename button («Далі» or the rename dialog goes on);
-///  ALERTS - its planned and emergency alert switches, and an arrow at the dock's home button;
-///  ABOUT  - the main screen: an arrow at the dock's About button, «Або допоможіть волонтерам...».
-/// It ends on «Зрозуміло», on «Пропустити підказки» or when About is opened, and is never shown again.
-enum TourStep: Equatable { case none, pick, apply, rename, alerts, about }
+///  ALERTS - its planned and emergency alert switches, the last tip.
+/// It ends on «Зрозуміло», on «Пропустити підказки», on a tap outside ALERTS, or when Settings is left after RENAME.
+/// iOS has no ABOUT step and no «back to the main screen» tip (owner, 2026-12-01): Android and the web end
+/// with an arrow at About, which the iPhone app does not have.
+enum TourStep: Equatable { case none, pick, apply, rename, alerts }
 
 /// What a tap on the dimmed area (outside the lit controls and the tips) does.
-enum TourTap: Equatable { case nothing, renameDone, goHome, finish }
+enum TourTap: Equatable { case nothing, renameDone, finish }
 
 enum TourPage: Equatable { case schedule, settings, about, other }
 
 struct TourInput {
-    /// The tour was started (first-launch button) and not finished or skipped.
+    /// The tour was started (Help) and not finished or skipped.
     var active: Bool
     /// The address lookup is open.
     var lookupOpen: Bool
@@ -27,7 +29,7 @@ struct TourInput {
     var page: TourPage
     /// At least one address or queue is saved.
     var hasAddress: Bool
-    /// The RENAME step was shown, so the main screen goes on to ABOUT.
+    /// The RENAME step was shown, so leaving Settings ends the tour.
     var reachedRename: Bool
     /// «Далі» was tapped on RENAME, or the rename dialog was closed: Settings goes on to ALERTS.
     var renameDone: Bool
@@ -41,28 +43,21 @@ enum OnboardingTour {
         if i.lookupOpen { return i.resultShown ? .apply : .pick }
         if !i.hasAddress { return .none }
         if i.page == .settings { return i.renameDone ? .alerts : .rename }
-        if i.page == .schedule && i.reachedRename { return .about }
         return .none
     }
 
-    /// A tap outside the lit controls goes on to the next tip: RENAME -> ALERTS, ALERTS -> the main screen
-    /// (ABOUT), ABOUT -> the end. PICK and APPLY wait for the address, so the tap does nothing there.
+    /// A tap outside the lit controls goes on: RENAME -> ALERTS, ALERTS -> the end. PICK and APPLY wait for
+    /// the address, so the tap does nothing there.
     static func outsideTap(_ step: TourStep) -> TourTap {
         switch step {
         case .rename: return .renameDone
-        case .alerts: return .goHome
-        case .about: return .finish
+        case .alerts: return .finish
         default: return .nothing
         }
     }
 
-    /// Opening About after the RENAME step finishes the tour (the donations are there).
-    static func finishedBy(_ page: TourPage, reachedRename: Bool) -> Bool { page == .about && reachedRename }
-
-    /// "The tour was finished or skipped": never shown again (a reinstall shows it again).
-    private static let doneKey = "onboarding_done"
-    static var isDone: Bool { UserDefaults.standard.bool(forKey: doneKey) }
-    static func setDone(_ done: Bool) { UserDefaults.standard.set(done, forKey: doneKey) }
+    /// Leaving Settings after the RENAME step finishes the tour.
+    static func finishedBy(_ page: TourPage, reachedRename: Bool) -> Bool { page != .settings && reachedRename }
 }
 
 // MARK: - Spotlight overlay

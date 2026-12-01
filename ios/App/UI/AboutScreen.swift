@@ -1,15 +1,17 @@
 import SwiftUI
 
-/// About page (port of Android ui/screens/AboutScreen.kt 1.4.0): identity, description, links,
-/// donations (from donations.json, refreshed once a day) and the disclaimer. iOS differences: no
-/// mini-game entry (owner decision D3), a privacy policy link (App Review item R6), and every link
-/// opens in Safari, never inside the app (R3).
+/// About page (port of Android ui/screens/AboutScreen.kt 1.4.0): identity, Help, description, links and the
+/// disclaimer. iOS differences: Help with the demo, the step-by-step tips and the queue search (the tips and
+/// the demo start only from here; App Review guideline 5.6); no block after the links (owner, 2026-12-01:
+/// Android and the web have one, the iPhone app does not); no mini-game entry (owner decision D3); a privacy
+/// policy link (App Review item R6); every link opens in Safari, never inside the app (R3).
 struct AboutScreen: View {
     let lang: String
     /// A double tap on the About dock button scrolls back to the top.
     var scrollTop = AppModel.PageJump(page: -1, seq: 0)
-
-    @State private var donations: [DonationItem] = DonationsRepository.DEFAULT_DONATIONS
+    var onTour: () -> Void = {}
+    var onDemo: () -> Void = {}
+    var onQueueHelp: () -> Void = {}
 
     private var version: String {
         let raw = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "").ktTrim()
@@ -21,6 +23,7 @@ struct AboutScreen: View {
           ScrollViewReader { proxy in
             VStack(spacing: 16) {
                 identity
+                help
                 description
                 block(title: AppStrings.aboutLinksTitle(lang)) {
                     LinkRow(title: AppStrings.devProfile(lang), detail: "github.com/IgorZaharov", url: "https://github.com/IgorZaharov", lang: lang) {
@@ -39,26 +42,28 @@ struct AboutScreen: View {
                         tile(Color(argb: 0x26FFFFFF)) { Image(systemName: "hand.raised.fill").foregroundStyle(Color.white) }
                     }
                 }
-                block(title: AppStrings.aboutDonationsTitle(lang)) {
-                    ForEach(donations) { item in
-                        LinkRow(title: item.title, detail: item.url.replacingOccurrences(of: #"^https?://"#, with: "", options: .regularExpression),
-                                url: item.url, lang: lang) {
-                            tile(Color(argb: 0x26FFFFFF)) { Favicon(pageUrl: item.url) }
-                        }
-                    }
-                }
                 disclaimer
                 Spacer(minLength: 96)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
+            .launchScroll(proxy, active: true)
             .scrollsToTop(proxy, page: 2, request: scrollTop)
           }
         }
-        .task {
-            let fresh = await DonationsRepository.shared.getDonationsWithDailyRefresh(forceRefresh: true)
-            if !fresh.isEmpty { donations = fresh }
+    }
+
+    /// Help: the step-by-step tips, the demo of the main screen and the queue search, each on demand.
+    private var help: some View {
+        block(title: AppStrings.helpTitleIos(lang)) {
+            HelpRow(title: AppStrings.helpDemoIos(lang), detail: AppStrings.helpDemoDetailIos(lang), symbol: "play.rectangle.fill",
+                    fill: ZtChipTone.amber.fill, symbolColor: ZtChipTone.amber.text, action: onDemo)
+            HelpRow(title: AppStrings.helpTourIos(lang), detail: AppStrings.helpTourDetailIos(lang), symbol: "hand.point.up.left.fill",
+                    fill: ZtColors.accent, action: onTour)
+            HelpRow(title: AppStrings.queueHelpTitle(lang), detail: AppStrings.helpQueueDetailIos(lang), symbol: "magnifyingglass",
+                    fill: Color(argb: 0x26FFFFFF), action: onQueueHelp)
         }
+        .id("about-help")
     }
 
     private var identity: some View {
@@ -161,31 +166,34 @@ private struct LinkRow<Icon: View>: View {
     }
 }
 
-/// Site icon of a donation link: the first favicon candidate that loads, a globe until then.
-private struct Favicon: View {
-    let pageUrl: String
-    @State private var index = 0
+/// One Help action: icon tile, title, a line of detail and a chevron. Stays inside the app.
+private struct HelpRow: View {
+    let title: String
+    let detail: String
+    let symbol: String
+    let fill: Color
+    var symbolColor: Color = .white
+    let action: () -> Void
 
     var body: some View {
-        let candidates = DonationsRepository.getFaviconCandidateUrls(for: pageUrl)
-        if index < candidates.count, let url = URL(string: candidates[index]) {
-            AsyncImage(url: url) { phase in
-                switch phase {
-                case let .success(image):
-                    image.resizable().scaledToFit().frame(width: 22, height: 22).clipShape(RoundedRectangle(cornerRadius: 4))
-                case .failure:
-                    globe.onAppear { index += 1 }
-                default:
-                    globe
+        Button(action: action) {
+            HStack(spacing: 10) {
+                RoundedRectangle(cornerRadius: 10).fill(fill).frame(width: 36, height: 36)
+                    .overlay { Image(systemName: symbol).font(.system(size: 16, weight: .semibold)).foregroundStyle(symbolColor) }
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(verbatim: title).ztText(ZtType.label.weight(.bold)).foregroundStyle(Color.white)
+                    Text(verbatim: detail).ztText(ZtType.caption).foregroundStyle(ZtColors.textTertiary).lineLimit(2)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).foregroundStyle(ZtColors.textTertiary)
+                    .accessibilityHidden(true)
             }
-            .id(index)
-        } else {
-            globe
+            .padding(12)
+            .frame(minHeight: ZtMinTouch)
+            .background { RoundedRectangle(cornerRadius: ZtRadius.row).fill(ZtColors.innerRow) }
+            .contentShape(Rectangle())
         }
-    }
-
-    private var globe: some View {
-        Image(systemName: "globe").font(.system(size: 16, weight: .semibold)).foregroundStyle(Color.white)
+        .buttonStyle(ZtPressStyle())
     }
 }

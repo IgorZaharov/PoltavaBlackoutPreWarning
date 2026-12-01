@@ -172,9 +172,9 @@ struct SettingsScreen: View {
         // live URL check against valid-urls.json and the real table; waits until the page is on screen
         .task(id: "\(settings.cityUrl)|\(settings.queue)|\(isVisible)") { await verifyUrl() }
         .task(id: scenePhase) { notificationsDenied = await TestAlert.isDenied() }
-        // CI screenshots only: `-ZTDialog reset|remove|rename` opens that dialog once Settings is shown
+        // CI screenshots only (Debug builds, LaunchArgs): `-ZTDialog reset|remove|rename` opens that dialog once Settings is shown
         .task(id: isVisible) {
-            guard isVisible, let dialog = UserDefaults.standard.string(forKey: "ZTDialog") else { return }
+            guard isVisible, let dialog = LaunchArgs.string("ZTDialog") else { return }
             try? await Task.sleep(for: .seconds(2))
             switch dialog {
             case "reset": showReset = true
@@ -190,6 +190,10 @@ struct SettingsScreen: View {
                 showLookup = true
                 model.autoOpenQueueHelp = false
             }
+        }
+        // the tour's address lookup was closed: RENAME and ALERTS may follow on this page
+        .onChange(of: showLookup) { _, open in
+            if !open && model.tourActive { model.tourLookupClosed = true }
         }
         .fullScreenCover(isPresented: $showLookup) {
             AddressLookupSheet(

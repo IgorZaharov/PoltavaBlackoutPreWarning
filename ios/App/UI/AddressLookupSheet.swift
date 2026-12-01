@@ -353,8 +353,8 @@ struct AddressLookupSheet: View {
                 loadFailed: streetsState.failed && !settlementId.ktIsBlank && !noStreets,
                 onRetry: { streetsState.retry += 1 },
                 disabledHint: noStreets ? AppStrings.noStreetsHint(lang) : AppStrings.pickerChooseFirst(lang),
-                // CI screenshots only: `-ZTPicker street` opens the street list (ios/scripts/gallery_screenshots.sh)
-                autoOpen: UserDefaults.standard.string(forKey: "ZTPicker") == "street"
+                // CI screenshots only (Debug builds, LaunchArgs): `-ZTPicker street` opens the street list
+                autoOpen: LaunchArgs.string("ZTPicker") == "street"
             ) { item in
                 if item.id != streetId {
                     streetId = item.id
@@ -540,6 +540,8 @@ struct AddressLookupSheet: View {
                 },
                 selectedId: selectedCompany,
                 lang: lang,
+                // CI screenshots only (Debug builds, LaunchArgs): `-ZTPicker company` opens the company list
+                autoOpen: LaunchArgs.string("ZTPicker") == "company",
                 contextLabel: AppStrings.companyRowMatch(lang)
             ) { item in
                 selectedCompany = item.id

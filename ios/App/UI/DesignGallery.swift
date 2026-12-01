@@ -1,6 +1,9 @@
 import SwiftUI
 import UIKit
 
+// Debug builds only: the App Store (Release) build contains no gallery and reads no launch argument (guideline 5.6).
+#if DEBUG
+
 /// Design gallery of milestone M3 (docs/ios/IOS_PORT_PLAN.md section 6). Not reachable by users: the app
 /// shows it only when launched with `-ZTGallery <page>`, which CI does to screenshot every component with
 /// each glass recipe and on the darkest and the brightest time-of-day palette.
@@ -279,3 +282,5 @@ struct DesignGallery: View {
         }
     }
 }
+
+#endif

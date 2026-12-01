@@ -144,8 +144,6 @@ public enum AppStrings {
     public static func tourRename(_ lang: String) -> String { lang == "uk" ? "Перейменуйте адресу для зручності: «Дім», «Робота»" : "Rename the address for convenience: “Home”, “Work”" }
     public static func tourAlerts(_ lang: String) -> String { lang == "uk" ? "Оберіть, про які відключення сповіщати для цієї адреси: планові чи аварійні" : "Choose which outages to be notified about for this address: planned or emergency" }
     public static func tourNext(_ lang: String) -> String { lang == "uk" ? "Далі" : "Next" }
-    public static func tourBack(_ lang: String) -> String { lang == "uk" ? "Поверніться на головний екран" : "Go back to the main screen" }
-    public static func tourDonate(_ lang: String) -> String { lang == "uk" ? "Або допоможіть волонтерам, якщо хочете задонатити" : "Or help volunteers if you want to donate" }
     public static func tourSkip(_ lang: String) -> String { lang == "uk" ? "Пропустити підказки" : "Skip tips" }
     public static func tourGotIt(_ lang: String) -> String { lang == "uk" ? "Зрозуміло" : "Got it" }
     public static func emergencyOutageTitle(_ lang: String) -> String { lang == "uk" ? "Аварійне відключення!" : "Emergency outage!" }
@@ -192,7 +190,6 @@ public enum AppStrings {
     public static func aboutDescTitle(_ lang: String) -> String { lang == "uk" ? "ОПИС ЗАСТОСУНКУ" : "APP DESCRIPTION" }
     public static func aboutDescText(_ lang: String) -> String { lang == "uk" ? "Автоматичний моніторинг графіків погодинних відключень електроенергії з офіційного сайту АТ «Полтаваобленерго» (poe.pl.ua). Застосунок своєчасно попереджає про початок відключення за вибраний інтервал часу, об'єднує послідовні години без світла в одне сповіщення та стежить за аварійними відключеннями за вашою адресою." : "Automatic monitoring of hourly blackout schedules from poe.pl.ua. Alerts in advance before outages, merges consecutive slots into a single notification and watches emergency outages at your address." }
     public static func aboutLinksTitle(_ lang: String) -> String { lang == "uk" ? "ПОСИЛАННЯ ТА РОЗРОБКА" : "LINKS & DEVELOPMENT" }
-    public static func aboutDonationsTitle(_ lang: String) -> String { "Charity / Благодійність і Пожертви" }
     public static func devProfile(_ lang: String) -> String { lang == "uk" ? "Профіль розробника" : "Developer profile" }
     public static func repoIssues(_ lang: String) -> String { lang == "uk" ? "Повідомити про проблему (Issues)" : "Report an issue (Issues)" }
     public static func desktopApp(_ lang: String) -> String { "Світло в Полтаві на Github" }
@@ -373,4 +370,14 @@ public enum AppStrings {
     public static let IOS_REPO_URL = "https://github.com/IgorZaharov/PoltavaBlackoutPreWarning"
     public static let IOS_ISSUES_URL = "https://github.com/IgorZaharov/PoltavaBlackoutPreWarning/issues"
     public static let PRIVACY_POLICY_URL_IOS = "https://github.com/IgorZaharov/PoltavaBlackoutPreWarning/blob/main/PRIVACY_POLICY_IOS.md"
+    public static func demoBadgeIos(_ lang: String) -> String { lang == "uk" ? "ДЕМО" : "DEMO" }
+    public static func demoTitleIos(_ lang: String) -> String { lang == "uk" ? "Це демонстрація з вигаданими даними" : "This is a demo with made-up data" }
+    public static func demoBodyIos(_ lang: String) -> String { lang == "uk" ? "Так застосунок показує графік черги, аварійне відключення за адресою та ремонти й пошкодження поруч. Демо не надсилає сповіщень. Ваші дані з’являться, щойно ви виберете свою чергу, адресу або підприємство." : "This is how the app shows a queue's schedule, an emergency outage at an address, and repairs and damage nearby. The demo sends no notifications. Your own data appears as soon as you choose your queue, address or workplace." }
+    public static func demoCloseIos(_ lang: String) -> String { lang == "uk" ? "Закрити демо" : "Close the demo" }
+    public static func helpTitleIos(_ lang: String) -> String { lang == "uk" ? "Довідка" : "Help" }
+    public static func helpTourIos(_ lang: String) -> String { lang == "uk" ? "Підказки по кроках" : "Step-by-step tips" }
+    public static func helpTourDetailIos(_ lang: String) -> String { lang == "uk" ? "Як додати адресу й налаштувати сповіщення" : "How to add an address and set up alerts" }
+    public static func helpDemoIos(_ lang: String) -> String { lang == "uk" ? "Показати демо" : "Show the demo" }
+    public static func helpDemoDetailIos(_ lang: String) -> String { lang == "uk" ? "Приклад графіка, аварії та відключень поруч" : "A sample schedule, emergency and nearby outages" }
+    public static func helpQueueDetailIos(_ lang: String) -> String { lang == "uk" ? "Пошук за адресою або підприємством" : "Search by address or workplace" }
 }

@@ -3,7 +3,15 @@
 # Usage: appstore_screenshots.sh <simulator-udid> <output-dir>
 # The simulator decides the size: an iPhone 17 Pro Max (or 16 Pro Max) gives the 6.9" set (1320x2868),
 # an iPhone 14 Plus (or 13 Pro Max) the 6.5" set (1284x2778). The status bar is set to 9:41 by the caller.
-# Uses the same CI-only launch arguments as gallery_screenshots.sh (ios/App/AppModel.swift); the data is live.
+#
+# UI only: plain simulator captures, uploaded as they are. No captions, frames, marketing text or edited
+# pixels (App Review guideline 2.3.3 and 5.6): every screen is one a reviewer can open in the build.
+# The schedule screens show the built-in demo (ios/App/DemoSchedule.swift, labelled «ДЕМО»), which is what
+# a fresh install shows anywhere, also on CI runners outside Ukraine where www.poe.pl.ua does not answer.
+#
+# Uses the CI launch arguments of a Debug build (ios/App/LaunchArgs.swift; the App Store build ignores them).
+# The app must be freshly installed: the demo is shown while no queue or address is saved, so the shots with
+# saved addresses come last.
 set -uo pipefail
 
 UDID="$1"
@@ -22,14 +30,20 @@ shot() {
   if xcrun simctl io "$UDID" screenshot "$OUT/$name.png" >/dev/null; then echo "  $name.png"; else echo "screenshot failed: $name"; FAILED=$((FAILED + 1)); fi
 }
 
-# The first shot seeds two queue-only addresses into an empty store; later shots keep them.
+# Empty store: the demo on the main page, the address and workplace search, Help.
 for lang in uk en; do
-  WAIT=15 shot "$lang-01-main" -ZTLang "$lang" -ZTSeedQueues 5.2,3.1 -ZTPage 0
-  WAIT=10 shot "$lang-02-day" -ZTLang "$lang" -ZTPage 0 -ZTScroll main-status
-  WAIT=10 shot "$lang-03-addresses" -ZTLang "$lang" -ZTPage 1
-  WAIT=8 shot "$lang-04-alerts" -ZTLang "$lang" -ZTPage 1 -ZTScroll settings-alerts
-  WAIT=12 shot "$lang-05-lookup" -ZTLang "$lang" -ZTLookup 1
-  WAIT=18 shot "$lang-06-streets" -ZTLang "$lang" -ZTLookup 1 -ZTPicker street
+  WAIT=10 shot "$lang-01-main" -ZTLang "$lang" -ZTPage 0
+  WAIT=8 shot "$lang-02-schedule" -ZTLang "$lang" -ZTPage 0 -ZTScroll main-hero
+  WAIT=8 shot "$lang-03-day" -ZTLang "$lang" -ZTPage 0 -ZTScroll main-schedule
+  WAIT=12 shot "$lang-04-lookup" -ZTLang "$lang" -ZTLookup 1
+  WAIT=18 shot "$lang-05-streets" -ZTLang "$lang" -ZTLookup 1 -ZTPicker street
+  WAIT=18 shot "$lang-06-company" -ZTLang "$lang" -ZTLookup 1 -ZTPicker company
+  WAIT=8 shot "$lang-07-help" -ZTLang "$lang" -ZTPage 2
+done
+
+# Two queue-only addresses seeded into the empty store: the address list with its alert switches.
+for lang in uk en; do
+  WAIT=10 shot "$lang-08-addresses" -ZTLang "$lang" -ZTSeedQueues 5.2,3.1 -ZTPage 1
 done
 
 xcrun simctl terminate "$UDID" "$BUNDLE" >/dev/null 2>&1 || true

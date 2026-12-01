@@ -76,8 +76,6 @@ targets:
         buildPhase: resources
       - path: Resources/valid-urls.json
         buildPhase: resources
-      - path: Resources/donations.json
-        buildPhase: resources
     settings:
       base:
         PRODUCT_NAME: BlackoutWidgetExtension

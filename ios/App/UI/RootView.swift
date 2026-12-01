@@ -28,11 +28,11 @@ struct RootView: View {
     }
 
     var body: some View {
-        let unselected = model.isQueueUnselected
         ZStack(alignment: .top) {
-            // recomputed once a minute, not every second (Android keys it by minute-of-day too)
+            // recomputed once a minute, not every second (Android keys it by minute-of-day too).
+            // iOS never dims or locks the pages: with nothing chosen the main page shows the demo (App Review 5.6).
             PagerBackground(palette: TimeOfDayPalette.colors(hour: paletteMinute / 60, minute: paletteMinute % 60),
-                            motion: pagerMotion, dimmed: unselected)
+                            motion: pagerMotion, dimmed: false)
 
             GeometryReader { outer in
               ScrollViewReader { proxy in
@@ -60,7 +60,6 @@ struct RootView: View {
                 .scrollTargetBehavior(.paging)
                 .scrollPosition(id: $scrolledPage)
                 .scrollIndicators(.hidden)
-                .scrollDisabled(unselected)
                 .onPreferenceChange(PagerOffset.self) { pagerMotion.position = $0 }
                 // the app learns the page only after the swipe settles (Android settledPage)
                 .task(id: scrolledPage) {
@@ -97,16 +96,15 @@ struct RootView: View {
             }
         }
         .overlay(alignment: .bottom) {
-            Dock(page: scrolledPage ?? page, enabled: !unselected) { target in
+            Dock(page: scrolledPage ?? page) { target in
                 model.go(to: target)
             } onDoubleTap: { target in
                 model.scrollToTop(target)
             }
             .padding(.bottom, 16)
-            .opacity(unselected ? 0.15 : 1)
         }
         .onPreferenceChange(CoachRectsKey.self) { coachRects = $0 }
-        // first-run tour on the main window: RENAME, ALERTS (Settings) and ABOUT (main screen)
+        // the tour's steps on the main window: RENAME and ALERTS (Settings)
         .overlay { tourOverlay }
         .onChange(of: tourStep) { _, step in if step == .rename { model.tourReachedRename = true } }
         .onChange(of: page) { _, _ in
@@ -157,18 +155,19 @@ struct RootView: View {
     private var tourPage: TourPage { page == 0 ? .schedule : page == 1 ? .settings : .about }
 
     private var tourStep: TourStep {
+        // the window's steps wait until the tour's address lookup was closed, so RENAME never flashes when
+        // Help starts the tour with addresses already saved
         OnboardingTour.step(TourInput(
-            active: model.tourActive, lookupOpen: false, resultShown: false, page: tourPage,
+            active: model.tourActive && model.tourLookupClosed, lookupOpen: false, resultShown: false, page: tourPage,
             hasAddress: !model.subscriptions.items.isEmpty,
             reachedRename: model.tourReachedRename, renameDone: model.tourRenameDone
         ))
     }
 
-    /// A tap outside the lit controls goes on (spec/ONBOARDING.md): RENAME -> ALERTS, ALERTS -> main screen, ABOUT -> end.
+    /// A tap outside the lit controls goes on (spec/ONBOARDING.md): RENAME -> ALERTS, ALERTS -> end.
     private func tourOutsideTap() {
         switch OnboardingTour.outsideTap(tourStep) {
         case .renameDone: model.tourRenameDone = true
-        case .goHome: model.go(to: 0)
         case .finish: model.endTour()
         case .nothing: break
         }
@@ -189,23 +188,12 @@ struct RootView: View {
                 onOutsideTap: { tourOutsideTap() }
             )
         case .alerts:
+            // the last tip on iOS: «Зрозуміло» ends the tour (no ABOUT step, owner 2026-12-01)
             let switches = ["alert-planned", "alert-emergency"]
             CoachOverlay(
                 rects: coachRects,
-                holes: [switches, ["dock-home"]],
-                tips: [
-                    CoachTip(anchor: switches, text: AppStrings.tourAlerts(lang), skip: true),
-                    CoachTip(anchor: ["dock-home"], text: AppStrings.tourBack(lang))
-                ],
-                lang: lang,
-                onSkip: { model.endTour() },
-                onOutsideTap: { tourOutsideTap() }
-            )
-        case .about:
-            CoachOverlay(
-                rects: coachRects,
-                holes: [["dock-about"]],
-                tips: [CoachTip(anchor: ["dock-about"], text: AppStrings.tourDonate(lang), done: true)],
+                holes: [switches],
+                tips: [CoachTip(anchor: switches, text: AppStrings.tourAlerts(lang), done: true, skip: true)],
                 lang: lang,
                 onSkip: { model.endTour() },
                 onDone: { model.endTour() },
@@ -221,7 +209,8 @@ struct RootView: View {
         switch index {
         case 0: MainScreen(model: model)
         case 1: SettingsScreen(model: model, isVisible: page == 1)
-        default: AboutScreen(lang: model.lang, scrollTop: model.scrollTop)
+        default: AboutScreen(lang: model.lang, scrollTop: model.scrollTop,
+                             onTour: { model.startTour() }, onDemo: { model.showDemo() }, onQueueHelp: { model.openAddressLookup() })
         }
     }
 }
@@ -255,7 +244,6 @@ private struct AppBanner: View {
 /// 2026-11-15). Timed by hand, so a single tap never waits for a double-tap gesture to fail.
 private struct Dock: View {
     let page: Int
-    let enabled: Bool
     let onSelect: (Int) -> Void
     let onDoubleTap: (Int) -> Void
 
@@ -296,7 +284,6 @@ private struct Dock: View {
             .padding(6)
             .ztGlassSurface(cornerRadius: 32, tint: Color(argb: 0xB8141A29), interactive: true)
         }
-        .disabled(!enabled)
     }
 }
 

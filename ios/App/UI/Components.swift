@@ -251,7 +251,7 @@ struct FlowLayout: Layout {
     }
 }
 
-/// Opens a link in Safari (App Review item R3: donation and Facebook links leave the app, never a web view).
+/// Opens a link in Safari (App Review item R3: the Facebook, POE and GitHub links leave the app, never a web view).
 @MainActor
 func openExternal(_ url: String) {
     guard let u = URL(string: url) else { return }
@@ -278,12 +278,12 @@ extension View {
 
 // MARK: - CI screenshots
 
-/// CI screenshots only (ios/scripts/gallery_screenshots.sh): `-ZTScroll <id>` scrolls the page in front
-/// to the card with that id once the page is shown. People never pass launch arguments.
+/// CI screenshots only (ios/scripts/*_screenshots.sh): `-ZTScroll <id>` scrolls the page in front to the card
+/// with that id once the page is shown. Debug builds only (LaunchArgs): the App Store build ignores it.
 extension View {
     func launchScroll(_ proxy: ScrollViewProxy, active: Bool) -> some View {
         task(id: active) {
-            guard active, let target = UserDefaults.standard.string(forKey: "ZTScroll") else { return }
+            guard active, let target = LaunchArgs.string("ZTScroll") else { return }
             try? await Task.sleep(for: .seconds(2))
             proxy.scrollTo(target, anchor: .top)
         }

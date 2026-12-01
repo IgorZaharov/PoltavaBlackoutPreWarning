@@ -93,14 +93,3 @@ public struct UserSettings: Hashable, Sendable {
         "4.1", "4.2", "5.1", "5.2", "6.1", "6.2"
     ]
 }
-
-public struct DonationItem: Codable, Equatable, Identifiable {
-    public var id: String { url }
-    public let title: String
-    public let url: String
-
-    public init(title: String, url: String) {
-        self.title = title
-        self.url = url
-    }
-}

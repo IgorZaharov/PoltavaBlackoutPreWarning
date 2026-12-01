@@ -3,24 +3,30 @@ import UserNotifications
 
 /// Main page (port of Android ui/screens/MainScreen.kt 1.4.0): header with the notification bell,
 /// banners, address switcher, hero countdown, Today/Tomorrow, the drum with the day's outages, last
-/// update and site chips, the Facebook and POE links. With no queue and no address the page is dimmed
-/// and only "Select queue" and the language switch work (first launch).
+/// update and site chips, the Facebook and POE links.
+///
+/// iOS: with no queue and no address (first launch), and when Help asks for it, the page shows the demo
+/// (DemoSchedule, App Review guideline 5.6): the same cards filled with made-up data, under a «ДЕМО» card
+/// with "Select queue", the language switch and the disclaimer. Android dims the page instead.
 struct MainScreen: View {
     @ObservedObject var model: AppModel
     @State private var isTomorrow = false
 
     private var lang: String { model.lang }
-    private var snapshot: OutageSnapshot { model.snapshot }
-    private var status: ScheduleStatusInfo { model.statusInfo }
+    private var demo: Bool { model.isDemo }
+    private var snapshot: OutageSnapshot { demo ? model.demoSnapshot() : model.snapshot }
+    private var status: ScheduleStatusInfo { demo ? snapshot.scheduleStatus() : model.statusInfo }
 
     var body: some View {
+        let demo = self.demo
+        let snapshot = self.snapshot
         let featured = snapshot.featuredEmergency()
         let hasEmergency = featured != nil
-        let statusText = model.shownStatusText ?? ""
+        let statusText = demo ? "" : (model.shownStatusText ?? "")
         let hasCustomNoQueueStatus = !statusText.ktIsBlank && !hasEmergency
-        let queue = model.shownQueue
+        let queue = demo ? DemoSchedule.queue : model.shownQueue
         let isQueueUnselected = queue.ktIsBlank && !hasCustomNoQueueStatus && !hasEmergency
-        let formattedAddress = Self.formatAddressAfterCity(model.shownAddress)
+        let formattedAddress = Self.formatAddressAfterCity(demo ? DemoSchedule.address : model.shownAddress)
         let today = snapshot.today
         let activeDate = isTomorrow ? today.plusDays(1) : today
         let activeView = snapshot.dayView(activeDate)
@@ -32,7 +38,7 @@ struct MainScreen: View {
         let isStatusUnclear = (snapshot.isUnclear && !hasCustomNoQueueStatus) || isQueueUnselected
         let rows = activeView.rows
         let showOutageList = !isQueueUnselected && (!rows.isEmpty || (!activeUnclear && !activeSlots.isEmpty))
-        let switcher = Subscriptions.switcherItems(model.subscriptions)
+        let switcher = demo ? [] : Subscriptions.switcherItems(model.subscriptions)
         let siteBanner = SiteStatusModel.banner(snapshot, lang)
         let siteNotice = SiteStatusModel.notice(snapshot)
         let gavMessage = snapshot.gavMessage
@@ -43,13 +49,18 @@ struct MainScreen: View {
               ScrollViewReader { proxy in
                 VStack(spacing: 16) {
                     header(queue: queue, hideQueue: isQueueUnselected || hasCustomNoQueueStatus || queue.ktIsBlank, address: formattedAddress,
-                           gavMessage: gavMessage, interactive: !isQueueUnselected)
+                           gavMessage: gavMessage, interactive: !isQueueUnselected && !demo, demo: demo)
 
-                    if !isQueueUnselected && Subscriptions.noAlertsCaption(master: model.alertsMaster, store: model.subscriptions) {
+                    if demo {
+                        DemoCard(model: model)
+                            .id("main-demo")
+                    }
+
+                    if !demo && !isQueueUnselected && Subscriptions.noAlertsCaption(master: model.alertsMaster, store: model.subscriptions) {
                         noAlertsCaption
                     }
                     // iOS asks for notifications only now, after a queue or address was chosen (App Review item R5)
-                    if !isQueueUnselected && model.alertsMaster && model.notificationAuth == .notDetermined {
+                    if !demo && !isQueueUnselected && model.alertsMaster && model.notificationAuth == .notDetermined {
                         NotificationAskCard(lang: lang) { model.allowNotifications() }
                     }
                     if switcher.isEmpty, !isQueueUnselected, let featured {
@@ -95,6 +106,7 @@ struct MainScreen: View {
                     }
 
                     hero(customNoQueue: hasCustomNoQueueStatus && !hasEmergency, isStatusUnclear: isStatusUnclear)
+                        .id("main-hero")
 
                     DayTabs(isTomorrow: $isTomorrow, enabled: !isQueueUnselected, lang: lang)
 
@@ -138,6 +150,7 @@ struct MainScreen: View {
                             }
                         }
                     }
+                    .id("main-schedule")
 
                     // last update, site chips and the round refresh button
                     ZtGlassCard(padding: 14) {
@@ -146,12 +159,12 @@ struct MainScreen: View {
                                 // Two columns: labels left-aligned, both times starting at the same x
                                 // (upstream Zhytomyr 1.4.2, 2c06815)
                                 Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 6, verticalSpacing: 4) {
-                                    LabelledValue(label: AppStrings.lastUpdated(lang), value: model.lastUpdated)
-                                    LabelledValue(label: AppStrings.nextUpdated(lang), value: model.nextUpdated)
+                                    LabelledValue(label: AppStrings.lastUpdated(lang), value: demo ? Self.demoTime(snapshot.now) : model.lastUpdated)
+                                    LabelledValue(label: AppStrings.nextUpdated(lang), value: demo ? Self.demoTime(snapshot.now.plusMinutes(30)) : model.nextUpdated)
                                 }
                                 .accessibilityElement(children: .combine)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                RefreshDisc(enabled: !isQueueUnselected, busy: model.isRefreshing, lang: lang) { model.manualRefresh() }
+                                RefreshDisc(enabled: !isQueueUnselected && !demo, busy: model.isRefreshing, lang: lang) { model.manualRefresh() }
                             }
                             SiteStatusChipRow(snapshot: snapshot, lang: lang)
                         }
@@ -181,30 +194,37 @@ struct MainScreen: View {
               }
             }
             .scrollDisabled(isQueueUnselected)
-            // pull the page down to refresh, as in a browser (Android PullToRefreshBox); off without a queue, like scrolling
+            // pull the page down to refresh, as in a browser (Android PullToRefreshBox); does nothing in the demo
             .refreshable { await model.pullRefresh() }
             .opacity(isQueueUnselected ? 0.15 : 1)
             // the overlay below is the only interactive thing: hide this layer from VoiceOver too
             .accessibilityHidden(isQueueUnselected)
             .allowsHitTesting(!isQueueUnselected)
 
+            // a shown address that has no queue yet (the demo covers the case where nothing is chosen)
             if isQueueUnselected {
-                FirstLaunchOverlay(model: model)
+                SelectQueueOverlay(model: model)
             }
         }
-        // another address starts on Today (spec/SUBSCRIPTIONS.md 9)
+        // another address starts on Today (spec/SUBSCRIPTIONS.md 9); the demo opens on Today too
         .onChange(of: model.shownSubscriptionId) { _, _ in isTomorrow = false }
+        .onChange(of: demo) { _, _ in isTomorrow = false }
     }
+
+    private static func demoTime(_ t: LocalDateTime) -> String { String(format: "%02d:%02d", t.hour, t.minute) }
 
     // MARK: - Pieces
 
-    private func header(queue: String, hideQueue: Bool, address: String?, gavMessage: String?, interactive: Bool) -> some View {
+    private func header(queue: String, hideQueue: Bool, address: String?, gavMessage: String?, interactive: Bool, demo: Bool) -> some View {
         HStack(alignment: .center) {
             if hideQueue {
                 Color.clear.frame(height: ZtMinTouch).frame(maxWidth: .infinity)
             } else {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(verbatim: "\(AppStrings.queue(lang)) \(queue)").ztText(ZtType.title).foregroundStyle(Color.white)
+                    HStack(spacing: 8) {
+                        Text(verbatim: "\(AppStrings.queue(lang)) \(queue)").ztText(ZtType.title).foregroundStyle(Color.white)
+                        if demo { DemoBadge(lang: lang) }
+                    }
                     Text(verbatim: address ?? AppStrings.mainUtilityName())
                         .ztText(ZtType.caption)
                         .foregroundStyle(UiColors.textSecondaryHi)
@@ -646,81 +666,103 @@ struct LinkCard<Icon: View>: View {
     }
 }
 
-/// First launch / no queue: dark dim, the accent "Select queue" button and the language switch.
-private struct FirstLaunchOverlay: View {
+/// The accent "Select queue" button: opens the address lookup in Settings (no tips; those start from Help).
+private struct SelectQueueButton: View {
     @ObservedObject var model: AppModel
 
     var body: some View {
         let lang = model.lang
-        VStack(spacing: 24) {
-            FirstStartTip(lang: lang).padding(.bottom, -12)
-            Button {
-                model.startTourIfNew()
-                model.autoOpenQueueHelp = true
-                model.go(to: 1)
-            } label: {
-                VStack(spacing: 6) {
-                    // white label on the accent fill (owner request; large bold title)
-                    Text(verbatim: AppStrings.selectQueueAction(lang))
-                        .ztText(ZtType.title.weight(.heavy))
-                        .multilineTextAlignment(.center)
-                    Text(verbatim: AppStrings.mainUtilityName())
-                        .ztText(ZtType.label.weight(.bold))
-                        .multilineTextAlignment(.center)
-                }
-                .foregroundStyle(Color.white)
-                .padding(.horizontal, 32)
-                .padding(.vertical, 20)
-                .frame(minWidth: 260, minHeight: ZtMinTouch)
-                .background {
-                    RoundedRectangle(cornerRadius: ZtRadius.card).fill(ZtColors.accent)
-                        .overlay(RoundedRectangle(cornerRadius: ZtRadius.card).strokeBorder(Color(argb: 0x40FFFFFF), lineWidth: 1))
-                }
+        Button { model.openAddressLookup() } label: {
+            VStack(spacing: 6) {
+                // white label on the accent fill (owner request; large bold title)
+                Text(verbatim: AppStrings.selectQueueAction(lang))
+                    .ztText(ZtType.title.weight(.heavy))
+                    .multilineTextAlignment(.center)
+                Text(verbatim: AppStrings.mainUtilityName())
+                    .ztText(ZtType.label.weight(.bold))
+                    .multilineTextAlignment(.center)
             }
-            .buttonStyle(ZtPressStyle())
+            .foregroundStyle(Color.white)
+            .padding(.horizontal, 24)
+            .padding(.vertical, 16)
+            .frame(maxWidth: .infinity, minHeight: ZtMinTouch)
+            .background {
+                RoundedRectangle(cornerRadius: ZtRadius.card).fill(ZtColors.accent)
+                    .overlay(RoundedRectangle(cornerRadius: ZtRadius.card).strokeBorder(Color(argb: 0x40FFFFFF), lineWidth: 1))
+            }
+        }
+        .buttonStyle(ZtPressStyle())
+    }
+}
 
-            LanguageSwitch(selected: model.settings.language, lang: lang) { model.setLanguage($0) }
+/// A shown address without a queue: dark dim with "Select queue" and the language switch.
+private struct SelectQueueOverlay: View {
+    @ObservedObject var model: AppModel
 
-            // not an official service, data from poe.pl.ua: shown here once and in About (App Review item R2)
-            Text(verbatim: AppStrings.disclaimerText(lang))
-                .ztText(ZtType.caption)
-                .foregroundStyle(ZtColors.textSecondary)
-                .multilineTextAlignment(.center)
-                .containerRelativeFrame(.horizontal) { w, _ in w * 0.9 }
+    var body: some View {
+        VStack(spacing: 24) {
+            SelectQueueButton(model: model).frame(maxWidth: 320)
+            LanguageSwitch(selected: model.settings.language, lang: model.lang) { model.setLanguage($0) }
         }
         .padding(.horizontal, 24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
-/// Tip above the first-launch button: a line of text and an arrow nudging down at it (owner, 2026-11-17);
-/// the arrow stands still under Reduce Motion.
-private struct FirstStartTip: View {
+/// «ДЕМО» pill next to the queue in the header while the demo is shown.
+private struct DemoBadge: View {
     let lang: String
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var down = false
 
     var body: some View {
-        VStack(spacing: 6) {
-            Text(verbatim: AppStrings.firstStartTip(lang))
-                .ztText(ZtType.body.weight(.bold))
-                .foregroundStyle(Color.white)
-                .multilineTextAlignment(.center)
-            Image(systemName: "arrow.down")
-                .font(.system(size: 28, weight: .heavy))
-                .foregroundStyle(ZtColors.accent)
-                .offset(y: down ? 8 : 0)
-                .accessibilityHidden(true)
-        }
-        .frame(maxWidth: 300)
-        .onAppear {
-            guard !reduceMotion else { return }
-            withAnimation(.easeInOut(duration: 0.7).repeatForever(autoreverses: true)) { down = true }
+        Text(verbatim: AppStrings.demoBadgeIos(lang))
+            .ztText(ZtType.caption.weight(.heavy))
+            .foregroundStyle(Color.black)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background { Capsule().fill(ZtChipTone.amber.text) }
+            .fixedSize()
+    }
+}
+
+/// The card on top of the demo (App Review, guideline 5.6): what the demo is, "Select queue", the language
+/// switch on first launch, "Close the demo" when Help opened it, and the disclaimer (App Review item R2).
+private struct DemoCard: View {
+    @ObservedObject var model: AppModel
+
+    var body: some View {
+        let lang = model.lang
+        ZtGlassCard(border: ZtChipTone.amber.text.opacity(0.6)) {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 10) {
+                    DemoBadge(lang: lang)
+                    Text(verbatim: AppStrings.demoTitleIos(lang))
+                        .ztText(ZtType.subhead)
+                        .foregroundStyle(Color.white)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityAddTraits(.isHeader)
+                }
+                Text(verbatim: AppStrings.demoBodyIos(lang))
+                    .ztText(ZtType.caption)
+                    .foregroundStyle(UiColors.textSecondaryHi)
+                    .fixedSize(horizontal: false, vertical: true)
+                SelectQueueButton(model: model)
+                if model.demoForced && !model.isQueueUnselected {
+                    ActionButton(text: AppStrings.demoCloseIos(lang), icon: "xmark", subdued: true) { model.closeDemo() }
+                } else {
+                    LanguageSwitch(selected: model.settings.language, lang: lang) { model.setLanguage($0) }
+                }
+                // not an official service, data from poe.pl.ua: shown here and in About (App Review item R2)
+                Text(verbatim: AppStrings.disclaimerText(lang))
+                    .ztText(ZtType.caption)
+                    .foregroundStyle(ZtColors.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }
 
-/// Three-segment language switch of the first-launch overlay; stacks at large text sizes instead of clipping.
+/// Three-segment language switch of the demo card; stacks at large text sizes instead of clipping.
 private struct LanguageSwitch: View {
     let selected: String
     let lang: String
@@ -753,7 +795,7 @@ private struct LanguageSwitch: View {
             RoundedRectangle(cornerRadius: ZtRadius.control).fill(Color(argb: 0xE6141A29))
                 .overlay(RoundedRectangle(cornerRadius: ZtRadius.control).strokeBorder(Color(argb: 0x33FFFFFF), lineWidth: 1))
         }
-        .containerRelativeFrame(.horizontal) { w, _ in w * 0.9 }
+        .frame(maxWidth: .infinity)
     }
 }
 

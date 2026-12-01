@@ -31,6 +31,9 @@ const ANDROID_ONLY = [
   /^vibration$/, // no vibration control for iOS notifications
   /^soundVibrationHint$/, // iOS text: soundHintIos
   /^aboutDesktopNotice$/, // iOS text: aboutDesktopNoticeIos
+  /^aboutDonations/, // owner, 2026-12-01: no donations or charity in the iPhone app
+  /^tourDonate$/, // the tour's last tip (ABOUT, donations) is not on iOS
+  /^tourBack$/, // its lead-in («back to the main screen») is not on iOS either
 ];
 
 const isAndroidOnly = (name) => ANDROID_ONLY.some((re) => re.test(name));

@@ -56,25 +56,66 @@ final class AppModel: ObservableObject {
     }
     /// Main's "Select queue" asks Settings to open the address lookup at once.
     @Published var autoOpenQueueHelp = false
-    // First-run tour (spec/ONBOARDING.md): started by the first-launch button, never shown again once finished
+    // Step-by-step tips (spec/ONBOARDING.md). iOS starts them only from Help on the About page, never by
+    // itself: the first launch shows the demo instead (App Review, guideline 5.6).
     @Published private(set) var tourActive = false
     @Published var tourReachedRename = false
     @Published var tourRenameDone = false
+    /// The tour's address lookup was closed: the window may show RENAME and ALERTS.
+    @Published var tourLookupClosed = false
 
-    /// The first-launch button was tapped: a new user gets the tour.
-    func startTourIfNew() {
-        guard !OnboardingTour.isDone else { return }
+    /// Help → «Підказки по кроках»: the tips start at the address lookup in Settings.
+    func startTour() {
+        demoForced = false
         tourActive = true
         tourReachedRename = false
         tourRenameDone = false
+        tourLookupClosed = false
+        autoOpenQueueHelp = true
+        go(to: 1)
     }
 
-    /// «Зрозуміло», «Пропустити підказки», a tap outside on ABOUT, or About opened after RENAME: never shown again.
+    /// «Зрозуміло» or a tap outside on ALERTS, «Пропустити підказки», or Settings left after RENAME.
     func endTour() {
-        OnboardingTour.setDone(true)
         tourActive = false
         tourReachedRename = false
         tourRenameDone = false
+        tourLookupClosed = false
+    }
+
+    // MARK: - Demo (App Review, guideline 5.6)
+
+    /// Help → «Показати демо»: the main screen shows the demo although addresses are saved.
+    @Published private(set) var demoForced = false
+    /// The half-hour the demo was opened in: its times count from here (DemoSchedule).
+    private var demoAnchor: LocalDateTime?
+
+    /// The main screen shows the demo: nothing is chosen yet, or Help asked for it.
+    var isDemo: Bool { isQueueUnselected || demoForced }
+
+    func showDemo() {
+        demoAnchor = nil
+        demoForced = true
+        go(to: 0)
+    }
+
+    func closeDemo() { demoForced = false }
+
+    /// "Select queue" on the demo card, or Help → "How do I find my queue": the address lookup in Settings.
+    func openAddressLookup() {
+        demoForced = false
+        autoOpenQueueHelp = true
+        go(to: 1)
+    }
+
+    /// The made-up snapshot of the demo, in memory only (never stored, never alerted). The anchor moves on
+    /// after 90 minutes, so a demo left open (or reopened days later) keeps its emergency and its tomorrow.
+    func demoSnapshot() -> OutageSnapshot {
+        let now = KyivTime.localDateTime(of: Date())
+        if let a = demoAnchor, a.localMinutes(until: now) >= 90 || now.isBefore(a) { demoAnchor = nil }
+        let anchor = demoAnchor ?? DemoSchedule.anchor(now)
+        if demoAnchor == nil { demoAnchor = anchor }
+        return DemoSchedule.snapshot(now: now, anchor: anchor, nowMs: Int64(Date().timeIntervalSince1970 * 1000))
     }
 
     /// The rename dialog was closed (saved or cancelled) during RENAME: the tour goes on to ALERTS.
@@ -96,10 +137,9 @@ final class AppModel: ObservableObject {
         let snap = OutageRepository.shared.snapshot(s)
         snapshot = snap
         statusInfo = snap.scheduleStatus()
-        // CI screenshots: `-ZTPage 0|1|2` opens a page, `-ZTLookup 1` the address lookup
-        let d = UserDefaults.standard
-        if let p = d.string(forKey: "ZTPage").flatMap(Int.init), (0...2).contains(p) { go(to: p) }
-        if d.bool(forKey: "ZTLookup") {
+        // CI screenshots (Debug builds only, LaunchArgs): `-ZTPage 0|1|2` opens a page, `-ZTLookup 1` the address lookup
+        if let p = LaunchArgs.string("ZTPage").flatMap(Int.init), (0...2).contains(p) { go(to: p) }
+        if LaunchArgs.flag("ZTLookup") {
             go(to: 1)
             autoOpenQueueHelp = true
         }
@@ -167,7 +207,8 @@ final class AppModel: ObservableObject {
     func tick() -> Duration {
         recompute()
         let idle = !statusInfo.isBlackoutNow && statusInfo.countdownText == "--:--:--" && statusInfo.nextSlotTime == "Відключень немає"
-        return idle ? .seconds(15) : .seconds(1)
+        // the demo counts down every second like a real schedule
+        return idle && !isDemo ? .seconds(15) : .seconds(1)
     }
 
     // MARK: - Refresh
@@ -230,7 +271,7 @@ final class AppModel: ObservableObject {
 
     /// Manual refresh: always goes to the network and tells the user what the site answered.
     func manualRefresh() {
-        guard !isRefreshing else { return }
+        guard !isRefreshing, !isDemo else { return }
         Task { await refreshWithBanner() }
     }
 
@@ -240,6 +281,8 @@ final class AppModel: ObservableObject {
     /// (`isRefreshing` flips), which would cancel the POE request and report it as "site unreachable"
     /// (upstream Zhytomyr iOS `a0f2cc6`).
     func pullRefresh() async {
+        // the demo has nothing to fetch
+        if isDemo { return }
         await Task { @MainActor in
             if isRefreshing {
                 while isRefreshing { try? await Task.sleep(for: .milliseconds(200)) }
@@ -323,6 +366,8 @@ final class AppModel: ObservableObject {
     private func apply(_ result: StoreResult) -> Bool {
         switch result {
         case .ok:
+            // a new or changed address is what the main page should show, not the demo
+            demoForced = false
             syncWidgets()
             reload()
             return true
@@ -398,6 +443,8 @@ final class AppModel: ObservableObject {
         scheduleRepo.clearScheduleCache()
         outageStore.clearAll()
         shownSubscriptionId = nil
+        demoForced = false
+        demoAnchor = nil
         subscriptions = sync.ensureReady()
         go(to: 0)
         syncWidgets()
@@ -408,16 +455,15 @@ final class AppModel: ObservableObject {
     // MARK: - CI screenshots
 
     /// `-ZTSeedQueues 5.2,3.1` adds queue-only addresses on an empty store, so CI can screenshot the
-    /// filled screens without typing (ios/scripts/gallery_screenshots.sh). Never used by people.
+    /// filled screens without typing (ios/scripts/gallery_screenshots.sh). Debug builds only (LaunchArgs).
     static func applyLaunchSeed() {
-        let d = UserDefaults.standard
         let sync = SubscriptionSync.shared
-        if let lang = d.string(forKey: "ZTLang") {
+        if let lang = LaunchArgs.string("ZTLang") {
             var s = SettingsRepository.shared.getSettings()
             s.language = lang
             SettingsRepository.shared.saveSettings(s)
         }
-        guard let raw = d.string(forKey: "ZTSeedQueues"), sync.ensureReady().items.isEmpty else { return }
+        guard let raw = LaunchArgs.string("ZTSeedQueues"), sync.ensureReady().items.isEmpty else { return }
         for q in raw.split(separator: ",").map({ String($0).ktTrim() }) where Subscriptions.isValidQueue(q) {
             sync.addQueueOnly(q)
         }

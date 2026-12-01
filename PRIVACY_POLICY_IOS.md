@@ -5,7 +5,7 @@
 **Platform:** iOS 17.0 or newer, distributed through the Apple App Store  
 **Developer:** Igor Zaharov  
 **Effective Date:** November 19, 2026  
-**Last Updated:** November 19, 2026  
+**Last Updated:** December 1, 2026  
 **Contact:** [GitHub Issues](https://github.com/IgorZaharov/PoltavaBlackoutPreWarning/issues)  
 **Source code:** [github.com/IgorZaharov/PoltavaBlackoutPreWarning](https://github.com/IgorZaharov/PoltavaBlackoutPreWarning)
 
@@ -55,8 +55,7 @@ The app connects over HTTPS only to:
 | Host | Why | What is sent |
 |---|---|---|
 | `www.poe.pl.ua` (the public pages under `/customs/` that the company's own outage pages use) | The queue schedule for today and tomorrow; active power-saving measures; the houses of a street; the status of your house (its queue, an emergency outage, planned repair works); the outages listed for your branch | For the schedule and the measures: only the date. For the house list: the public ids of the branch, settlement and street. For the status of a house: the public ids of the settlement and street **and the house number** of each saved address. For the branch list: the branch id and the date. No name, no device identifier, no cookie. |
-| `raw.githubusercontent.com` (this project's public repository) | Newer copies of the settlement and street list and the address-to-queue catalogue (at most once a week, or when you tap the refresh button in the address picker), and the donation links of the About page (`donations.json`) | Plain file requests. |
-| `icons.duckduckgo.com` and the donation websites (`/favicon.ico`) | Show the small website icon next to each donation link | Only the donation website's domain name. |
+| `raw.githubusercontent.com` (this project's public repository) | Newer copies of the settlement and street list and the address-to-queue catalogue (at most once a week, or when you tap the refresh button in the address picker) | Plain file requests. |
 
 As with any internet request, the operators of these servers can see your IP address. The developer does not receive, store or combine it with anything. The house number goes only to the power company's website, which needs it to answer for your house, and the app sends it nowhere else.
 
@@ -72,7 +71,7 @@ The app's privacy manifest (`PrivacyInfo.xcprivacy`, app and widget) declares no
 
 ## 6. Links to other services
 
-The app has links to the power company's website and its Facebook page, to donation pages (a Monobank charity jar and the "Come Back Alive" foundation) and to this project on GitHub. They open in Safari, outside the app. The app takes no payments and receives nothing about what you do on those sites. Their own privacy policies apply there.
+The app has links to the power company's website and its Facebook page and to this project on GitHub. They open in Safari, outside the app. The app takes no payments and receives nothing about what you do on those sites. Their own privacy policies apply there.
 
 ## 7. Children
 
@@ -108,7 +107,7 @@ Questions about this policy: [github.com/IgorZaharov/PoltavaBlackoutPreWarning/i
 **Платформа:** iOS 17.0 або новіша, App Store  
 **Розробник:** Ігор Захаров (Igor Zaharov)  
 **Набирає чинності:** 19 листопада 2026 року  
-**Останнє оновлення:** 19 листопада 2026 року  
+**Останнє оновлення:** 1 грудня 2026 року  
 **Контакт:** [GitHub Issues](https://github.com/IgorZaharov/PoltavaBlackoutPreWarning/issues)
 
 Ця політика стосується лише застосунку для iPhone. Для Android діє [PRIVACY_POLICY.md](PRIVACY_POLICY.md).
@@ -142,8 +141,7 @@ Questions about this policy: [github.com/IgorZaharov/PoltavaBlackoutPreWarning/i
 Лише через HTTPS до:
 
 - `www.poe.pl.ua` (публічні сторінки в `/customs/`, якими користуються сторінки відключень самого обленерго): графік черг на сьогодні й завтра, діючі заходи (ГАВ, ГОП), список будинків вулиці, стан вашого будинку (черга, аварійне відключення, планові ремонти), відключення у вашій філії. Для графіка й заходів надсилається лише дата; для списку будинків — публічні коди філії, населеного пункту й вулиці; для стану будинку — публічні коди населеного пункту й вулиці **та номер будинку** кожної збереженої адреси; для відключень філії — код філії й дата. Жодних імен, ідентифікаторів пристрою чи cookies.
-- `raw.githubusercontent.com` (публічний репозиторій проєкту): новіші копії переліку населених пунктів і вулиць та каталогу «адреса → черга» (не частіше ніж раз на тиждень або коли ви натискаєте кнопку оновлення у виборі адреси) і список посилань на пожертви (`donations.json`).
-- `icons.duckduckgo.com` і сайти зі списку пожертв (`/favicon.ico`): маленька іконка біля посилання; запит містить лише домен сайту пожертв.
+- `raw.githubusercontent.com` (публічний репозиторій проєкту): новіші копії переліку населених пунктів і вулиць та каталогу «адреса → черга» (не частіше ніж раз на тиждень або коли ви натискаєте кнопку оновлення у виборі адреси).
 
 Як і під час будь-якого запиту в інтернеті, власники цих серверів бачать IP-адресу; розробник її не отримує й не зберігає. Номер будинку отримує лише сайт обленерго, якому він потрібен, щоб відповісти саме про ваш будинок; більше нікуди застосунок його не надсилає.
 
@@ -157,7 +155,7 @@ Questions about this policy: [github.com/IgorZaharov/PoltavaBlackoutPreWarning/i
 
 ### 6. Посилання на інші сервіси
 
-Посилання на сайт і сторінку Facebook обленерго, на сторінки пожертв (банка Monobank і фонд «Повернись живим») та на проєкт на GitHub відкриваються в Safari, поза застосунком. Застосунок не приймає платежів і нічого не дізнається про ваші дії на цих сайтах.
+Посилання на сайт і сторінку Facebook обленерго та на проєкт на GitHub відкриваються в Safari, поза застосунком. Застосунок не приймає платежів і нічого не дізнається про ваші дії на цих сайтах.
 
 ### 7. Діти
 

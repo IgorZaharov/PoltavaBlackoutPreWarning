@@ -425,5 +425,21 @@ object AppStrings {
     const val IOS_REPO_URL = "https://github.com/IgorZaharov/PoltavaBlackoutPreWarning"
     const val IOS_ISSUES_URL = "https://github.com/IgorZaharov/PoltavaBlackoutPreWarning/issues"
     const val PRIVACY_POLICY_URL_IOS = "https://github.com/IgorZaharov/PoltavaBlackoutPreWarning/blob/main/PRIVACY_POLICY_IOS.md"
+    // Demo of the main screen (App Review, guideline 5.6; ios/App/DemoSchedule.swift)
+    fun demoBadgeIos(lang: String) = if (lang == "uk") "ДЕМО" else "DEMO"
+    fun demoTitleIos(lang: String) = if (lang == "uk") "Це демонстрація з вигаданими даними" else "This is a demo with made-up data"
+    fun demoBodyIos(lang: String) =
+        if (lang == "uk") "Так застосунок показує графік черги, аварійне відключення за адресою та ремонти й пошкодження поруч. Демо не надсилає сповіщень. Ваші дані з’являться, щойно ви виберете свою чергу, адресу або підприємство." else "This is how the app shows a queue's schedule, an emergency outage at an address, and repairs and damage nearby. The demo sends no notifications. Your own data appears as soon as you choose your queue, address or workplace."
+    fun demoCloseIos(lang: String) = if (lang == "uk") "Закрити демо" else "Close the demo"
+    // Help on the About page: the step-by-step tips and the demo start only from here
+    fun helpTitleIos(lang: String) = if (lang == "uk") "Довідка" else "Help"
+    fun helpTourIos(lang: String) = if (lang == "uk") "Підказки по кроках" else "Step-by-step tips"
+    fun helpTourDetailIos(lang: String) =
+        if (lang == "uk") "Як додати адресу й налаштувати сповіщення" else "How to add an address and set up alerts"
+    fun helpDemoIos(lang: String) = if (lang == "uk") "Показати демо" else "Show the demo"
+    fun helpDemoDetailIos(lang: String) =
+        if (lang == "uk") "Приклад графіка, аварії та відключень поруч" else "A sample schedule, emergency and nearby outages"
+    fun helpQueueDetailIos(lang: String) =
+        if (lang == "uk") "Пошук за адресою або підприємством" else "Search by address or workplace"
     // --- end iOS only ---
 }

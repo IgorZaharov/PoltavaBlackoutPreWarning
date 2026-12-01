@@ -901,12 +901,45 @@ function runUnitTestG_IosPort() {
   const read = (rel: string) => fs.readFileSync(path.join(ROOT_DIR, rel), 'utf-8');
 
   // valid-urls.json and donations.json: the root file is canonical; public/, Android assets and iOS
-  // resources are byte-identical copies (CLAUDE.md "Synced / generated files").
+  // resources are byte-identical copies (CLAUDE.md "Synced / generated files"). The iPhone app has no
+  // donations or charity at all (owner, 2026-12-01; App Review guideline 5.6): no donations.json, no links,
+  // no strings, and the tour ends without the ABOUT tip that pointed at the donations.
   for (const name of ['valid-urls.json', 'donations.json']) {
     const canonical = read(name);
-    for (const dir of ['public', 'android/app/src/main/assets', 'ios/Resources']) {
+    const dirs = ['public', 'android/app/src/main/assets'];
+    if (name !== 'donations.json') dirs.push('ios/Resources');
+    for (const dir of dirs) {
       assert.equal(read(`${dir}/${name}`), canonical, `${dir}/${name} must be identical to /${name}`);
     }
+  }
+  {
+    assert.ok(!fs.existsSync(path.join(ROOT_DIR, 'ios/Resources/donations.json')), 'the iPhone app must not ship donations.json');
+    assert.ok(!fs.existsSync(path.join(ROOT_DIR, 'ios/Shared/Data/DonationsRepository.swift')), 'the iPhone app must have no donations code');
+    const swiftAll = (dir: string): string[] => fs.readdirSync(path.join(ROOT_DIR, dir), { withFileTypes: true })
+      .flatMap((e) => e.isDirectory() ? swiftAll(`${dir}/${e.name}`) : e.name.endsWith('.swift') ? [`${dir}/${e.name}`] : []);
+    const charity = /donat|charity|благод|пожертв|задонат|savelife|send\.monobank|Повернись Живим|tourDonate|tourBack/i;
+    for (const file of [...swiftAll('ios/App'), ...swiftAll('ios/Shared'), ...swiftAll('ios/Widget')]) {
+      const hit = read(file).match(charity);
+      assert.ok(!hit, `${file} must not mention donations or charity (found "${hit?.[0]}")`);
+    }
+    for (const yml of ['ios/project.yml']) assert.ok(!/donations/.test(read(yml)), `${yml} must not bundle donations.json`);
+  }
+
+  // Launch arguments of the CI screenshots go through LaunchArgs.swift, which reads them in Debug builds only:
+  // the App Store build ignores every launch argument (App Review, guideline 5.6). The design gallery is
+  // compiled into Debug builds only.
+  {
+    const swiftFiles = (dir: string): string[] => fs.readdirSync(path.join(ROOT_DIR, dir), { withFileTypes: true })
+      .flatMap((e) => e.isDirectory() ? swiftFiles(`${dir}/${e.name}`) : e.name.endsWith('.swift') ? [`${dir}/${e.name}`] : []);
+    for (const file of [...swiftFiles('ios/App'), ...swiftFiles('ios/Shared'), ...swiftFiles('ios/Widget')]) {
+      if (file.endsWith('/LaunchArgs.swift') || file.endsWith('/DesignGallery.swift')) continue;
+      assert.ok(!/forKey:\s*"ZT[A-Z]/.test(read(file)), `${file} must read CI launch arguments through LaunchArgs (Debug builds only)`);
+    }
+    const launchArgs = read('ios/App/LaunchArgs.swift');
+    assert.ok(/#if DEBUG[\s\S]*UserDefaults\.standard[\s\S]*#else[\s\S]*return nil[\s\S]*#endif/.test(launchArgs),
+      'LaunchArgs.swift must read launch arguments only in Debug builds');
+    const gallery = read('ios/App/UI/DesignGallery.swift');
+    assert.ok(/#if DEBUG[\s\S]*struct DesignGallery[\s\S]*#endif\s*$/.test(gallery), 'DesignGallery.swift must be Debug-only');
   }
 
   // poe_directory.json (POE address directory snapshot, docs/POLTAVA_PORT_PLAN.md section 4.4): the root

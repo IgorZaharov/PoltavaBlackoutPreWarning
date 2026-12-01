@@ -1,7 +1,8 @@
 import XCTest
 @testable import ZTPreBlackout
 
-/// First-run tour steps (spec/ONBOARDING.md); the same cases as OnboardingTourTest.kt and tests/onboarding.test.ts.
+/// Tour steps (spec/ONBOARDING.md); the cases of OnboardingTourTest.kt and tests/onboarding.test.ts, except that
+/// iOS has no ABOUT step and ends when Settings is left after RENAME (owner, 2026-12-01).
 final class OnboardingTourTests: XCTestCase {
 
     private let base = TourInput(active: true, lookupOpen: false, resultShown: false, page: .schedule,
@@ -38,23 +39,25 @@ final class OnboardingTourTests: XCTestCase {
         XCTAssertEqual(at { $0.page = .settings }, TourStep.none)
     }
 
-    func testMainScreenAfterRenameIsAbout() {
+    /// iOS has no ABOUT step (owner, 2026-12-01): the main screen shows no tip, also after RENAME.
+    func testMainScreenShowsNothing() {
         XCTAssertEqual(at { $0.hasAddress = true }, TourStep.none)
-        XCTAssertEqual(at { $0.hasAddress = true; $0.reachedRename = true }, .about)
+        XCTAssertEqual(at { $0.hasAddress = true; $0.reachedRename = true }, TourStep.none)
     }
 
-    func testAboutAfterRenameFinishes() {
+    /// iOS: leaving Settings after RENAME finishes the tour.
+    func testLeavingSettingsAfterRenameFinishes() {
+        XCTAssertTrue(OnboardingTour.finishedBy(.schedule, reachedRename: true))
         XCTAssertTrue(OnboardingTour.finishedBy(.about, reachedRename: true))
+        XCTAssertFalse(OnboardingTour.finishedBy(.settings, reachedRename: true))
         XCTAssertFalse(OnboardingTour.finishedBy(.about, reachedRename: false))
-        XCTAssertFalse(OnboardingTour.finishedBy(.schedule, reachedRename: true))
     }
 
     func testOutsideTapGoesToTheNextTip() {
         XCTAssertEqual(OnboardingTour.outsideTap(.pick), .nothing)
         XCTAssertEqual(OnboardingTour.outsideTap(.apply), .nothing)
         XCTAssertEqual(OnboardingTour.outsideTap(.rename), .renameDone)
-        XCTAssertEqual(OnboardingTour.outsideTap(.alerts), .goHome)
-        XCTAssertEqual(OnboardingTour.outsideTap(.about), .finish)
+        XCTAssertEqual(OnboardingTour.outsideTap(.alerts), .finish)
         XCTAssertEqual(OnboardingTour.outsideTap(.none), .nothing)
     }
 }

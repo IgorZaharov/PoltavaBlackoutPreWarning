@@ -16,9 +16,9 @@ Fix these first. Each one is a likely rejection or a step you cannot finish.
 
 | # | Problem | What to do |
 |---|---|---|
-| B1 | **This repository has no `main` branch** (the default branch is `feat/p0-seed-rebrand`). The app and this guide link to `…/blob/main/PRIVACY_POLICY_IOS.md`, and the app downloads `donations.json`, `poe_directory.json` and `poe_queues.json` from `raw.githubusercontent.com/…/main/…`. Today all of them are 404: App Review opens the privacy link and finds nothing (guideline 5.1.1), and the About donations and the directory refresh fail quietly (Android too). | Owner: create `main` from the merged work before submitting. A push to `main` also publishes an Android GitHub release (`build-apk.yml`), so do it as the P6 v1.0.0 release, with the iOS branch merged in first. Not needed for TestFlight. |
+| B1 | **This repository has no `main` branch** (the default branch is `feat/p0-seed-rebrand`). The app and this guide link to `…/blob/main/PRIVACY_POLICY_IOS.md`, and the app downloads `poe_directory.json` and `poe_queues.json` from `raw.githubusercontent.com/…/main/…`. Today all of them are 404: App Review opens the privacy link and finds nothing (guideline 5.1.1), and the directory refresh fails quietly (Android too). | Owner: create `main` from the merged work before submitting. A push to `main` also publishes an Android GitHub release (`build-apk.yml`), so do it as the P6 v1.0.0 release, with the iOS branch merged in first. Not needed for TestFlight. |
 | B2 | **Nothing is set up at Apple.** CI can neither sign nor upload. | Section 1: App IDs, App Group, app record, API key, the four repository secrets. |
-| B3 | **POE answers only from Ukraine** (`POLTAVA_IOS_PLAN.md` section 9), so the reviewer sees «Сайт POE недоступний, інтернет є» and no schedule. | Owner decision 3 (2026-11-19): a screen recording made in Ukraine, attached in 5.9, plus the note in `APP_REVIEW_NOTES.md`. |
+| B3 | **POE answers only from Ukraine** (`POLTAVA_IOS_PLAN.md` section 9), so a reviewer abroad cannot load live data. Build 37 was rejected under guideline 5.6 for this reason. | Done on 2026-12-01 (owner request): the first launch shows a labelled demo in every country, also from About → Help. Notes in `APP_REVIEW_NOTES.md`, reply in `APP_REVIEW_REPLY_5.6.md`. A recording from Ukraine is optional. |
 | B4 | **Support URL.** Apple requires a page where users can contact you. | Use the GitHub Issues page (5.5). Optional: a contact e-mail in the README for users without a GitHub account. |
 | B5 | **Countries.** | Answer in section 3 (recommendation: all countries except mainland China). |
 | B6 | **EU trader status (Digital Services Act).** Without an answer the app is not offered in the EU. | Answer in 2.6. |
@@ -197,15 +197,17 @@ with `uk/` and `en/`.
 | Ukrainian | files from `ios-appstore-6.9/uk` | optional: `ios-appstore-6.5/uk` |
 | English (U.S.) | files from `ios-appstore-6.9/en` | optional: `ios-appstore-6.5/en` |
 
-- Only the 6.9" set is required; Apple scales it for smaller iPhones. Up to 10 images, drag to order;
-  put the main page first, then the widgets.
+- Only the 6.9" set is required; Apple scales it for smaller iPhones. Up to 10 images, in the order of the file names.
 - No iPad screenshots: the app is iPhone only (`TARGETED_DEVICE_FAMILY = 1`).
 - App Preview video: optional, skip.
-- **Check the set before uploading.** CI runs outside Ukraine, where POE does not answer, so its
-  screenshots of the main page may show the unreachable state and an empty drum. Upload only images
-  with a schedule on the drum. If the CI set has none, take the screenshots on the iPhone in Ukraine
-  (6.9": iPhone 16/17 Pro Max class; any iPhone's screenshots can be used if one size class is
-  missing) and never show your own house number.
+- **Upload the CI set as it is: UI only.** Do not add captions, device frames, marketing text or
+  edits, and do not use the Google Play graphics of `docs/store/` (guidelines 2.3.3 and 5.6). Every
+  image must be a screen that the reviewer can open in the selected build.
+- The set (`ios/scripts/appstore_screenshots.sh`), per language: `01-main`, `02-schedule` and `03-day`
+  (the demo, labelled «ДЕМО»), `04-lookup`, `05-streets`, `06-company` (the address and workplace search),
+  `07-help` (About with Help), `08-addresses` (the address list). Keep this order.
+- Take the screenshots from the same commit as the build. CI makes them on every push to a
+  `feat/ios-**` branch and on every `ios-v*` tag.
 
 ### 5.2 Promotional Text (170, can change any time without review)
 
@@ -241,7 +243,7 @@ Ukrainian:
 Без реєстрації, без реклами, без аналітики і без відстеження. Адреси зберігаються лише на вашому iPhone; запити йдуть просто на сайт обленерго.
 
 ВАЖЛИВО
-Це неофіційний безкоштовний застосунок з відкритим кодом. Він не пов'язаний з АТ «Полтаваобленерго». Дані беруться з публічних сторінок відключень сайту poe.pl.ua, який відповідає лише на запити з України. Остаточну інформацію перевіряйте на офіційному сайті обленерго.
+Це неофіційний безкоштовний застосунок з відкритим кодом. Він не пов'язаний з АТ «Полтаваобленерго». Дані беруться з публічних сторінок відключень сайту poe.pl.ua, який відповідає лише на запити з України. Поза Україною застосунок показує демо з вигаданими даними. Остаточну інформацію перевіряйте на офіційному сайті обленерго.
 ```
 
 English:
@@ -264,7 +266,7 @@ PRIVACY
 No account, no ads, no analytics, no tracking. Your addresses stay on your iPhone; requests go straight to the power company's website.
 
 PLEASE NOTE
-This is an unofficial, free, open-source app. It is not affiliated with JSC "Poltavaoblenergo". The data comes from the public outage pages of poe.pl.ua, which answers only requests from Ukraine. Always check the official site for the final information.
+This is an unofficial, free, open-source app. It is not affiliated with JSC "Poltavaoblenergo". The data comes from the public outage pages of poe.pl.ua, which answers only requests from Ukraine. Outside Ukraine the app shows a demo with made-up data. Always check the official site for the final information.
 ```
 
 ### 5.4 Keywords (100, comma-separated, no spaces after commas)
@@ -313,8 +315,8 @@ Off.
 | Contact: first name, last name | your name |
 | Contact: phone | your phone in international form, `+380…` (Apple calls it only if something blocks the review) |
 | Contact: e-mail | an address you read daily; review messages also come to the Apple ID |
-| Notes | paste the English block from `docs/ios/APP_REVIEW_NOTES.md` without changes. Check the ⟳ facts first and replace `RECORDING_LINK`. |
-| Attachment | **Required for this app** (B3): the screen recording made in Ukraine, as described in `APP_REVIEW_NOTES.md`. |
+| Notes | paste the English block from `docs/ios/APP_REVIEW_NOTES.md` without changes. Check the ⟳ facts first. Replace `RECORDING_LINK`, or delete its sentence when there is no recording. |
+| Attachment | Optional: a screen recording made in Ukraine, as described in `APP_REVIEW_NOTES.md`. The demo shows every feature without it. |
 
 ### 5.10 Version Release
 
@@ -331,7 +333,7 @@ updates.
 3. Status: Waiting for Review → In Review → Pending Developer Release (manual release) or Ready for
    Distribution. Review usually takes 1 to 2 days; the first review of a new app can take longer.
 4. Answer questions in **App Review → Messages** (the Resolution Center). Use the table at the end of
-   `APP_REVIEW_NOTES.md` for the likely ones; a 2.1 "no data" question is the most likely.
+   `APP_REVIEW_NOTES.md` for the likely ones. For guideline 5.6, use `APP_REVIEW_REPLY_5.6.md`.
 
 ---
 
